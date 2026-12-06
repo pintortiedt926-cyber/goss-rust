@@ -116,7 +116,7 @@ jobs:
           Remove-Item -Recurse -Force "dist\${stage}"
           Get-Item "dist\${stage}.zip" | Select-Object Name, Length
 
-      - uses: actions/upload-artifact@ea165f8d65b6e25b541879b7c8556274767e39e2 # v4.6.2
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-${{ matrix.target }}
           path: dist/*
@@ -134,7 +134,7 @@ jobs:
           cd dist
           sha256sum *.tar.gz *.zip | sort -k2 > SHA256SUMS.txt
           cat SHA256SUMS.txt
-      - uses: actions/upload-artifact@ea165f8d65b6e25b541879b7c8556274767e39e2 # v4.6.2
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-bundle-with-checksums
           path: dist/*
