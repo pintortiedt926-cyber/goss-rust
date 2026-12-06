@@ -5,9 +5,7 @@ containers. It is based on `dgoss`.
 
 ## Usage
 
-```plain
-dcgoss [run|edit] <docker_run_params>
-```
+`dcgoss [run|edit] <docker_run_params>`
 
 ### Run
 
@@ -23,15 +21,11 @@ Container configuration is used from the compose file, for example:
 
 **run:**
 
-```sh
-docker-compose up db
-```
+`docker-compose up db`
 
 **test:**
 
-```sh
-dcgoss run db
-```
+`dcgoss run db`
 
 `dcgoss run` will do the following:
 
@@ -49,9 +43,7 @@ This allows the user to leverage the `goss add|autoadd` commands to write tests 
 
 **Example:**
 
-```sh
-dcgoss edit db
-```
+`dcgoss edit db`
 
 ### Environment vars and defaults
 
@@ -67,9 +59,7 @@ When running in debug mode, the tmp dir with the container output will not be cl
 
 **Example:**
 
-```sh
-DEBUG=true dcgoss edit db
-```
+`DEBUG=true dcgoss edit db`
 
 #### GOSS_PATH
 
@@ -101,9 +91,7 @@ Location of the goss yaml files.
 
 **Example:**
 
-```sh
-GOSS_FILES_PATH=db dcgoss edit db
-```
+`GOSS_FILES_PATH=db dcgoss edit db`
 
 #### GOSS_FILE
 
@@ -111,9 +99,7 @@ Allows to specify a differing name for `goss.yaml`. Useful when the same image i
 
 **Example:**
 
-```sh
-GOSS_FILE=goss_config1.yaml dcgoss run db
-```
+`GOSS_FILE=goss_config1.yaml dcgoss run db`
 
 #### GOSS_VARS
 
@@ -143,6 +129,4 @@ When debugging test execution its beneficual to set both `DEBUG=true` and `GOSS_
 
 **Example:**
 
-```sh
-DEBUG=true GOSS_FILES_PATH=db GOSS_WAIT_OPTS="-r 60s -s 5s" dcgoss run db
-```
+`DEBUG=true GOSS_FILES_PATH=db GOSS_WAIT_OPTS="-r 60s -s 5s" dcgoss run db`

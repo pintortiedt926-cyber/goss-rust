@@ -1,389 +1,270 @@
-# Goss - Quick and Easy server validation
+# goss-rs — Rust Port of `goss`
 
-[![Integration tests](https://github.com/goss-org/goss/actions/workflows/golangci.yaml/badge.svg)](https://github.com/goss-org/goss/actions/workflows/golangci.yaml)
-[![Github All Releases](https://img.shields.io/github/downloads/goss-org/goss/total.svg?maxAge=604800)](https://github.com/goss-org/goss/releases)
-[![Documentation Status](https://readthedocs.org/projects/goss/badge/)](https://goss.readthedocs.io/en/stable/)
-**
-[![Blog](https://img.shields.io/badge/follow-blog-brightgreen.svg)](https://medium.com/@aelsabbahy)
+**English** | [Русский](README.ru.md)
 
-<!-- --8<-- [start:intro] -->
+Standalone native **server, container, and infrastructure validation tool** (`goss` / `goss.exe` + `goss_rs` library crate), reimplemented from Go into **Rust** with zero runtime dependencies on Go, Python, or the original Goss binary.
 
-## Goss in 45 seconds
+Compatible with existing `goss.yaml` / `goss.json` specs (including `-g -` stdin), recursive `gossfile` imports, Go `text/template` + Goss custom functions + Sprig v3 core suite, all 20 matcher/transformer forms (`gjson`, `semver-constraint`, `have-patterns`, bipartite `contain-elements` / `consist-of`), all 16 resource types, all 9 output formatters, HTTP `serve` (`/healthz`, `/metrics`, `Accept` content negotiation, TTL cache), `add` / `autoadd`, and upstream `dgoss` / `dcgoss` / `kgoss` shell wrappers — all inside a single `~4.4–5.3 MiB` stripped binary.
 
-<!-- markdownlint-disable line-length no-inline-html-->
-<a href="https://asciinema.org/a/4suhr8p42qcn6r7crfzt6cc3e?autoplay=1" target="_blank"><img src="https://cloud.githubusercontent.com/assets/6783261/17330426/ce7ad066-5894-11e6-84ea-29fd4207af58.gif" alt="asciicast"></a>
-<!-- markdownlint-enable line-length no-inline-html -->
+- Behavioral upstream reference: [goss-org/goss](https://github.com/goss-org/goss) (`v0.4.10`, commit `3ff92c12`, Apache-2.0 License)
+- Attribution & changes notice: [UPSTREAM.md](UPSTREAM.md)
 
-**Note:** For testing containers see the [dgoss](https://github.com/goss-org/goss/tree/master/extras/dgoss) wrapper.
-Also, user submitted wrapper scripts for Kubernetes [kgoss](https://github.com/goss-org/goss/tree/master/extras/kgoss)
-and Docker Compose [dcgoss](https://github.com/goss-org/goss/tree/master/extras/dcgoss).
+> **Disclaimer:** `goss-rs` is an independent port and is **not** an official project or release of `goss-org/goss`. Goss specifications (`goss.yaml`, `--vars`, `command`, `readFile`) are **trusted inputs** — do not evaluate untrusted files. Original Apache-2.0 license and notices are preserved in [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-**Note:** For some Docker/Kubernetes healthcheck, health endpoint, and
-container ordering examples, see [my blog post][kubernetes-simplified-health-checks].
+---
 
-## Introduction
+## Go vs Rust Comparison (Local Linux `x86_64` Benchmarks)
 
-### What is Goss?
+Measured back-to-back on Linux `6.6` `x86_64` (Ubuntu 24.04 on WSL2, local `ext4`, 24 logical CPUs) comparing the official stripped **Goss `v0.4.10`** Go binary (`15.27 MiB`) against stripped release builds of **`goss-rs` `0.4.10`** (`rustc 1.99.0`, `opt-level = "s"`, `lto = true`, `panic = "abort"`). CLI wall time reports median (`p50`); Peak RSS was measured via a minimal C `fork`/`execv`/`wait4` probe (`ru_maxrss`).
 
-Goss is a YAML based [serverspec](http://serverspec.org/) alternative tool for validating a server's configuration.
-It eases the process of writing tests by allowing the user to generate tests from the current system state.
-Once the test suite is written they can be executed, waited-on, or served as a health endpoint.
+| Scenario / Metric | Upstream Go (`v0.4.10`) | Rust GNU (`0.4.10`) | Rust musl (`0.4.10`) | Gain (GNU / musl vs Go) |
+| :--- | ---: | ---: | ---: | :--- |
+| **Cold start (`--version`, 30 runs)** | 3.111 ms | **0.695 ms** | **0.520 ms** | **4.48× / 5.98× faster** |
+| **Cold start — peak RAM** | 12.0 MiB | **4.3 MiB** | **2.4 MiB** | **2.78× / 4.92× less RAM** |
+| **Small spec (`50` assertions, silent, 25 runs)** | 3.872 ms | **2.146 ms** | 5.659 ms | **1.80×** / 0.68× *(see note)* |
+| **Large spec (`1,200` assertions, silent, 20 runs)** | 13.749 ms | **10.425 ms** | 55.310 ms | **1.32×** / 0.25× *(see note)* |
+| **Large spec (`1,200` assertions, sorted JSON, 20 runs)** | 36.235 ms | **16.221 ms** | 74.990 ms | **2.23×** / 0.48× *(see note)* |
+| **Large spec JSON — peak RAM** | 28.5 MiB | **14.7 MiB** | **12.2 MiB** | **1.94× / 2.34× less RAM** |
+| **Bulk process checks (`200` specs, 25 runs)** | 4.331 ms | **2.820 ms** | 8.281 ms | **1.54×** / 0.52× *(see note)* |
+| **External `dpkg-query` (`10` packages, 15 runs)** | 13.486 ms | **11.741 ms** | **10.558 ms** | **1.15× / 1.28× faster** |
+| **Template `render` (`500` items + Sprig, 25 runs)** | 13.293 ms | **4.232 ms** | **7.430 ms** | **3.14× / 1.79× faster** |
+| **HTTP `serve` cached (`-c 10s`, 300 GETs)** | 968.4 req/s | **2,349.7 req/s** | 795.6 req/s | **2.43×** / 0.82× throughput |
+| **HTTP `serve` cached — peak RAM (`VmHWM`)** | 19.5 MiB | **7.1 MiB** | **4.5 MiB** | **2.74× / 4.34× less RAM** |
+| **Binary size (Linux `x86_64`, stripped)** | 15.27 MiB | **5.15 MiB** | **5.28 MiB** | **2.96× / 2.89× smaller** |
+| **Differential test suite (`diff_runner.py`)** | Reference | **74 / 74 PASS** | **74 / 74 PASS** | Parity (`0` deltas) |
 
-### Why use Goss?
+> **Why static `musl` is slower on multi-threaded allocation-heavy specs:** default `--max-concurrent 50` spawns 50 worker threads on a 24-CPU host. `musl`'s default `mallocng` allocator serializes concurrent heap allocations through coarse-grained locks (measured on `validate_large_1200`: `19.39 ms` at `--max-concurrent 1` vs `53.49 ms` at `50`). Use the **`gnu`** build on glibc hosts for peak parallel throughput, and the **`musl`** build in `scratch`/Alpine containers for static linking and the lowest memory footprint (`2.4–12.2 MiB`). Full methodology and dispersion tables are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
-* Goss is EASY! - [Goss in 45 seconds](#goss-in-45-seconds)
-* Goss is FAST! - small-medium test suites are near instantaneous, see [benchmarks](https://github.com/goss-org/goss/wiki/Benchmarks)
-* Goss is SMALL! - <10MB single self-contained binary
+---
 
-## Installation
+## Supported Platforms & Build Targets
 
-**Note:** For macOS and Windows, see: [platform-feature-parity].
+| Target Triple | Archive | Linkage / Runtime | Verification Status |
+| :--- | :---: | :--- | :--- |
+| `x86_64-unknown-linux-gnu` | `.tar.gz` | `libc.so.6`, `libm.so.6`, `libgcc_s.so.1` | **Verified locally** (`52` Rust + `74` diff tests, `5.15 MiB` stripped) |
+| `x86_64-unknown-linux-musl` | `.tar.gz` | Static `musl` (`static-pie linked`) | **Verified locally** (`74` diff tests + `-pgid` timeout test, `5.28 MiB` stripped) |
+| `aarch64-unknown-linux-musl` | `.tar.gz` | Static `musl` (`statically linked`) | **Verified via `qemu-aarch64-static`** (`--version` + 7 assertions, `4.38 MiB` stripped) |
+| `x86_64-pc-windows-gnu` *(alpha)* | `.zip` | Windows OS / UCRT DLLs | **Verified locally** (`52` Rust + `69` diff tests, `4.51 MiB` stripped) |
+| `x86_64-pc-windows-msvc` *(alpha)* | `.zip` | Windows OS / MSVC CRT | Configured in CI & Release workflows |
+| `aarch64-apple-darwin` *(alpha)* | `.tar.gz` | Native macOS system libs | Configured in CI & Release workflows |
+| `x86_64-apple-darwin` *(alpha)* | `.tar.gz` | Native macOS system libs | Configured in Release workflow |
 
-This will install goss and [dgoss](https://github.com/goss-org/goss/tree/master/extras/dgoss).
+- **MSRV:** Rust `1.88.0` (Edition `2024`; required for patched `time >= 0.3.47` resolving `RUSTSEC-2026-0009`). Pinned toolchain in [rust-toolchain.toml](rust-toolchain.toml): `1.99.0`.
+- **Windows / macOS alpha gate:** preserved verbatim from upstream Goss `v0.4.10` — pass `--use-alpha=1` or set `GOSS_USE_ALPHA=1`.
 
-**Note:** Using `curl | sh` is not recommended for production systems, use manual installation below.
+---
 
-```bash
-# Install latest version to /usr/local/bin
-curl -fsSL https://goss.rocks/install | sh
+## Installation & Quick Start
 
-# Install v0.4.10 version to ~/bin
-curl -fsSL https://goss.rocks/install | GOSS_VER=v0.4.10 GOSS_DST=~/bin sh
-```
-
-<!-- --8<-- [end:intro] -->
-<!-- --8<-- [start:install] -->
-
-### Manual installation
-
-!!! warning
-
-    If you're using goss in a CI pipeline, it's recommended that you don't
-    download the `latest` and instead use a specific release tag. Using the
-    latest release may lead to unexpected behaviour.
-
-#### Specific Version
+### From Source (Cargo)
 
 ```bash
-# See https://github.com/goss-org/goss/releases for release versions
-VERSION=v0.4.10
-curl -L "https://github.com/goss-org/goss/releases/download/${VERSION}/goss_${VERSION#v}_linux_x86_64.tar.gz" | tar xz -C /usr/local/bin goss
-chmod +rx /usr/local/bin/goss
-
-# (optional) dgoss docker wrapper (use 'master' for latest version)
-VERSION=v0.4.10
-curl -L "https://github.com/goss-org/goss/releases/download/${VERSION}/dgoss" -o /usr/local/bin/dgoss
-chmod +rx /usr/local/bin/dgoss
+cargo install --locked --path .
 ```
 
-### Build it yourself
+### Prebuilt Archives (GitHub Releases)
+
+Verify the downloaded archive against `SHA256SUMS.txt` before extracting:
+
+**Linux / macOS:**
 
 ```bash
-make build
+sha256sum -c SHA256SUMS.txt --ignore-missing
+tar -xzf goss-rs-v0.4.10-*.tar.gz
+sudo install -m 0755 goss-rs-v0.4.10-*/goss /usr/local/bin/goss
+goss --version
+# goss version 0.4.10
 ```
 
-Alternatively, you can build it with [goreleaser](https://goreleaser.com/). To
-build a binary, use `gorelease build`, and to only build for the same OS and
-architecture as the machine you're building on, include the `--single-target`
-flag. The `--clean` flag will clean up any existing builds, and `--snapshot`
-will allow you to build against something other than a tag.
+**Windows (PowerShell):**
 
-Here's an example:
-
-```console
-$ goreleaser build --clean --single-target --snapshot
-  • skipping validate...
-  • cleaning distribution directory
-  • loading environment variables
-  • getting and validating git state
-    • ignoring errors because this is a snapshot     error=git doesn't contain any tags - either add a tag or use --snapshot
-    • using tags                                     previous=<unknown> current=v0.0.0
-    • pipe skipped or partially skipped              reason=disabled during snapshot mode
-  • parsing tag
-  • setting defaults
-  • partial
-  • snapshotting
-    • building snapshot...                           version=0.0.1-next
-  • running before hooks
-    • running                                        hook=go mod tidy
-  • ensuring distribution directory
-  • setting up metadata
-  • writing release metadata
-  • loading go mod information
-  • build prerequisites
-  • building binaries
-    • partial build                                  match=target=linux_arm64_v8.0
-    • building                                       paths=cmd/goss binaries=goss target=linux_arm64_v8.0
-      • took: 31s
-  • writing artifacts metadata
-  • build succeeded after 31s
-  • thanks for using GoReleaser!
-$ tree dist
-dist
-├── artifacts.json
-├── binaries_linux_arm64_v8.0
-│   └── goss                            <- your binary
-├── config.yaml
-└── metadata.json
-
-2 directories, 4 files
+```powershell
+Get-FileHash .\goss-rs-v0.4.10-*.zip -Algorithm SHA256
+Expand-Archive .\goss-rs-v0.4.10-*.zip -DestinationPath .
+.\goss-rs-v0.4.10-*\goss.exe --version
 ```
 
-<!-- --8<-- [end:install] -->
+---
 
-## Full Documentation
+## Usage & Examples
 
-[Full Documentation](https://goss.readthedocs.io/en/stable/)
+### Validation & Retry Loops
 
-## Using the container image
-
-[Using the Goss container image](https://goss.readthedocs.io/en/stable/container_image/)
-
-## Quick start
-
-<!-- --8<-- [start:quickstart] -->
-
-### Writing a simple sshd test
-
-An initial set of tests can be derived from the system state by using the [add](https://goss.readthedocs.io/en/stable/cli/#add)
-or [autoadd](https://goss.readthedocs.io/en/stable/cli/#autoadd) commands.
-
-Let's write a simple sshd test using autoadd.
-
-```txt
-# Running it as root will allow it to also detect ports
-$ sudo goss autoadd sshd
+```bash
+goss validate                                          # Validate ./goss.yaml (rspecish)
+goss -g ./goss.yaml v -f documentation -o sort         # Sorted documentation format
+goss v -f json -o sort,pretty                          # 4-space pretty JSON
+goss v -f nagios -o perfdata,verbose                   # Nagios output (exit 2 on failure)
+goss v -f junit > report.xml                           # JUnit XML report
+goss v -f prometheus -o verbose                        # Prometheus 0.0.4 text format
+goss v --retry-timeout 30s --sleep 2s                  # Retry until healthy (exit 3 on timeout)
+cat goss.yaml | goss -g - validate -f tap              # Read spec from stdin
 ```
 
-Generated `goss.yaml`:
+### Templates, Variables & `render`
 
-```yaml
-port:
-  tcp:22:
-    listening: true
-    ip:
-    - 0.0.0.0
-  tcp6:22:
-    listening: true
-    ip:
-    - '::'
-service:
-  sshd:
-    enabled: true
-    running: true
-user:
-  sshd:
-    exists: true
-    uid: 74
-    gid: 74
-    groups:
-    - sshd
-    home: /var/empty/sshd
-    shell: /sbin/nologin
-group:
-  sshd:
-    exists: true
-    gid: 74
-process:
-  sshd:
-    running: true
+```bash
+goss -g ./goss.yaml --vars ./vars.yaml --vars-inline '{"env":"prod"}' render
+goss -g ./goss.yaml render -d                          # Print rendered template debug output
 ```
 
-Now that we have a test suite, we can:
+### Live State Generation (`add` / `autoadd`)
 
-* Run it once
-
-```console
-$ goss validate
-...............
-
-Total Duration: 0.021s # <- yeah, it's that fast..
-Count: 15, Failed: 0
+```bash
+goss add file /etc/hosts                               # Atomic write; preserves title/meta
+goss add package bash
+goss add http https://example.com --timeout 5s
+goss add group wheel --exclude-attr gid
+goss autoadd sshd                                      # Detects process + listening ports
 ```
 
-* Edit it to use [templates](https://goss.readthedocs.io/en/stable/gossfile/#templates), and run with a vars file
+### HTTP Health Endpoint (`serve`)
 
-```console
-goss --vars vars.yaml validate
+```bash
+goss serve -l 127.0.0.1:8080 -e /healthz -c 5s -f rspecish
+curl -H 'Accept: application/json' http://127.0.0.1:8080/healthz
+curl -H 'Accept: application/vnd.goss-tap' http://127.0.0.1:8080/healthz
+curl http://127.0.0.1:8080/metrics
 ```
 
-* keep running it until the system enters a valid state or we timeout
+### Shell Completions, Wrappers & Container Image
 
-```console
-goss validate --retry-timeout 30s --sleep 1s
+```bash
+goss completion bash > /etc/bash_completion.d/goss
+
+# Use bundled upstream shell wrappers with goss-rs
+export GOSS_PATH=/usr/local/bin/goss
+./extras/dgoss/dgoss run alpine:3.21
+
+# Build minimal non-root (65532:65532) scratch OCI image
+docker build -t goss-rs:0.4.10 .
+docker run --rm goss-rs:0.4.10 --version
 ```
 
-* serve the tests as a health endpoint
+### External Runtime Utilities
 
-```console
-$ goss serve &
-$ curl localhost:8080/healthz
+`file`, `port`, `process`, `kernel-param`, `mount`, `interface`, `user`, `group`, `addr`, `dns`, `http`, `gossfile`, and `matching` are implemented directly in Rust using OS APIs, `/proc`, `/sys`, `rustls`, and a pure-Rust RFC 1035 DNS codec. Host package/service managers invoke standard OS tools via direct `execve` / `CreateProcess` argument arrays (never via a shell except for `command`):
 
-# JSON endpoint
-$ goss serve --format json &
-$ curl localhost:8080/healthz
+| Resource | External Utility | Notes |
+| :--- | :--- | :--- |
+| `package` | `dpkg-query`, `rpm`, `apk`, `pacman` | Explicit argument arrays; returns error if tool is missing |
+| `service` | `systemctl`, `service` | SysV/OpenRC/Upstart runlevels read from `/etc/*` directly |
+| `file` / `user` / `group` | `getent` | Fallback only when libc `get*_r` returns no entry |
+| `command` | `sh` (Unix) / `cmd` (Windows) | Trusted user-configured command execution |
 
-# rspecish response via content negotiation
-$ goss serve --format json &
-$ curl -H "Accept: application/vnd.goss-rspecish" localhost:8080/healthz
+### Exit Codes
+
+| Code | Meaning |
+| :---: | :--- |
+| `0` | All checks passed or skipped (also always `0` for `prometheus` and `structured` formatters) |
+| `1` | One or more checks failed (`rspecish`, `documentation`, `json`, `junit`, `tap`, `silent`), invalid `--log-level` / `--format`, or missing `--use-alpha=1` on Windows/macOS |
+| `2` | One or more checks failed with `-f nagios` |
+| `3` | `--retry-timeout` elapsed before checks passed |
+| `78` | Configuration, parse, template, recursive import cycle, unknown resource attribute, or 0-tests error |
+
+---
+
+## Security & Known Differences
+
+- **No panics on invalid user input:** `findStringSubmatch` (bad regex), deprecated `uid`/`gid` string-to-int parsing, and malformed HTTP request headers return explicit errors instead of panicking. `kernel-param` rejects path traversal outside `/proc/sys/`.
+- **Bounded resource limits (`SafetyLimits`):** `16 MiB` config/vars/stdin/`readFile`, `50` import depth, `1,024` total imports, `1,024` glob matches per pattern, `256` YAML aliases (mitigates billion-laughs payloads), `1,000,000` template loop iterations, `64` template recursion depth, `32 MiB` command output per stream, `64 MiB` HTTP response body, and `1 MiB` line scanner cap.
+- **Process-group timeout cleanup:** timed-out `command` resources send `SIGKILL` to the child's entire process group (`-pgid`) on Unix.
+- **Strict TLS by default:** `rustls` + `ring` with system root store + `webpki-roots`; custom CA (`ca-file`) and mTLS (`cert-file`/`key-file`) supported via `rustls::pki_types::pem::PemObject`; disabling verification requires explicit `allow-insecure: true` (or `add http -k`).
+- **Health server hardening:** `serve` uses a `tokio::sync::Mutex` singleflight lock on stale cache refresh to prevent stampedes, plus graceful shutdown.
+- **Atomic writes (`add` / `autoadd`):** writes to a sibling temporary file, calls `sync_all()`, and atomically renames into place.
+- **Bug fixes vs upstream `v0.4.10`:**
+  - `add group --exclude-attr gid` properly excludes `gid` (upstream checked `"stderr"`).
+  - `prometheus` `run_outcomes_total` tracks failures across all resource groups without resetting on subsequent passing/skipped groups.
+  - Missing package manager binaries and unsupported OS resources return explicit errors instead of false `PASS` / `installed: false`.
+- **Audited `unsafe` usage:** localized exclusively to POSIX/Win32 FFI calls inside `src/platform/` (`get*_r`, `getifaddrs`, `statfs`, `setpgid`/`kill`, non-blocking `connect`, Win32 Toolhelp32), each guarded by a `// SAFETY:` rationale.
+- **Omitted Sprig functions:** cryptographic keygen (`genCA`, `genSelfSignedCert`, `derivePassword`) and live DNS lookup (`getHostByName`).
+
+Full details are documented in [docs/SECURITY.md](docs/SECURITY.md), [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md), and [docs/MIGRATION.md](docs/MIGRATION.md).
+
+---
+
+## Building from Source
+
+### Host Checks & Tests
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+cargo test --locked --workspace --all-features
+cargo test --locked --workspace --doc
+cargo audit
+cargo deny check
 ```
 
-### Manually editing Goss files
+> On Windows hosts using `x86_64-pc-windows-gnu` while `rustup`'s default host is `msvc`, set `RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu` (matching `rustc 1.99.0`).
 
-Goss files can be manually edited to improve readability and expressiveness of tests.
+### Release Build with Reproducible Path Stripping
 
-A [Json draft 7 schema](https://github.com/json-schema-org/json-schema-spec/blob/draft-07/schema.json) available
-at <https://goss.readthedocs.io/en/stable/schema.yaml> makes it easier to edit simple goss.yaml files in IDEs,
-providing usual coding assistance such as inline documentation, completion and static analysis.
-See #793 for screenshots.
+Linux / macOS:
 
-For example, to configure the Json schema in JetBrains intellij IDEA,
-follow [documented instructions](https://www.jetbrains.com/help/idea/json.html#ws_json_schema_add_custom),
-with arguments such as:
-
-* `schema url=https://goss.readthedocs.io/en/stable/schema.yaml`
-* `schema version=Json schema version 7`
-* `file path pattern=*/goss.yaml`
-
-In addition, Goss files can also be further manually edited (without yet full json support) to use:
-
-* [Patterns](https://goss.readthedocs.io/en/stable/gossfile/#patterns)
-* [Advanced Matchers](https://goss.readthedocs.io/en/stable/gossfile/#advanced-matchers)
-* [Templates](https://goss.readthedocs.io/en/stable/gossfile/#templates)
-* `title` and `meta` (arbitrary data) attributes are persisted when adding other resources with `goss add`
-
-Some examples:
-
-```yaml+jinja
-user:
-  sshd:
-    title: UID must be between 50-100, GID doesn't matter. home is flexible
-    meta:
-      desc: Ensure sshd is enabled and running since it's needed for system management
-      sev: 5
-    exists: true
-    uid:
-      # Validate that UID is between 50 and 100
-      and:
-        gt: 50
-        lt: 100
-    home:
-      # Home can be any of the following
-      or:
-      - /var/empty/sshd
-      - /var/run/sshd
-
-package:
-  kernel:
-    installed: true
-    versions:
-      # Must have 3 kernels and none of them can be 4.4.0
-      and:
-      - have-len: 3
-      - not:
-          contain-element: 4.4.0
-
-  # Loaded from --vars YAML/JSON file
-  {{.Vars.package}}:
-    installed: true
-
-{{if eq .Env.OS "centos"}}
-  # This test is only when $OS environment variable is set to "centos"
-  libselinux:
-    installed: true
-{{end}}
+```bash
+RUSTFLAGS="--remap-path-prefix=${PWD}=/build --remap-path-prefix=${HOME}/.cargo=/cargo --remap-path-prefix=${HOME}/.rustup=/rustup" \
+  cargo build --locked --release --bin goss
 ```
 
-Goss.yaml files with templates can still be validated through the Json schema after being rendered
-using the `goss render` command. See example below
+Windows PowerShell:
 
-```console
-$ cd docs
-$ goss --vars ./vars.yaml render > rendered_goss.yaml
-# proceed with json schema validation of rendered_goss.yaml in your favorite IDE
-# or in one of the Json schema validator listed in https://json-schema.org/implementations.html
-# The following example is for a Linux AMD64 host
-$ curl -LO https://github.com/neilpa/yajsv/releases/download/v1.4.1/yajsv.linux.amd64
-$ chmod a+x yajsv.linux.amd64
-$ sudo mv yajsv.linux.amd64 /usr/sbin/yajsv
-
-$ yajsv -s goss-json-schema.yaml rendered_goss.yaml
-
-rendered_goss.yaml: fail: process.chrome: skip is required
-rendered_goss.yaml: fail: service.sshd: skip is required
-1 of 1 failed validation
-rendered_goss.yaml: fail: process.chrome: skip is required
-rendered_goss.yaml: fail: service.sshd: skip is required
+```powershell
+$env:RUSTFLAGS = "--remap-path-prefix=${PWD}=/build --remap-path-prefix=${env:USERPROFILE}\.cargo=/cargo --remap-path-prefix=${env:USERPROFILE}\.rustup=/rustup"
+cargo build --locked --release --bin goss
 ```
 
-JSON Schema maintains a [table of validators](https://json-schema.org/tools?query=&sortBy=name&sortOrder=ascending&groupBy=toolingTypes&licenses=&languages=&drafts=&toolingTypes=validator&environments=Command+Line&showObsolete=false).
+### Static Linux Binaries (`musl`)
 
-<!-- --8<-- [end:quickstart] -->
-<!-- --8<-- [start:about] -->
+```bash
+# x86_64 static-pie
+CC_x86_64_unknown_linux_musl=musl-gcc \
+  RUSTFLAGS="--remap-path-prefix=${PWD}=/build --remap-path-prefix=${HOME}/.cargo=/cargo" \
+  cargo build --locked --release --target x86_64-unknown-linux-musl --bin goss
 
-## Supported resources
+# aarch64 static cross-build
+CC_aarch64_unknown_linux_musl=aarch64-linux-gnu-gcc \
+  CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=aarch64-linux-gnu-gcc \
+  RUSTFLAGS="--remap-path-prefix=${PWD}=/build --remap-path-prefix=${HOME}/.cargo=/cargo" \
+  cargo build --locked --release --target aarch64-unknown-linux-musl --bin goss
+```
 
-* package - add new package
-* file - add new file
-* addr - add new remote address:port - ex: google.com:80
-* port - add new listening [protocol]:port - ex: 80 or udp:123
-* service - add new service
-* user - add new user
-* group - add new group
-* command - add new command
-* dns - add new dns
-* process - add new process name
-* kernel-param - add new kernel-param
-* mount - add new mount
-* interface - add new network interface
-* http - add new network http url with proxy support
-* goss - add new goss file, it will be imported from this one
-* matching - test for matches in supplied content
+### Differential Tests, Fuzzing & Benchmarks
 
-## Supported output formats
+```bash
+# Differential suite against pinned upstream Goss v0.4.10 oracle (see UPSTREAM.md)
+python3 tests/differential/diff_runner.py \
+  --oracle /path/to/upstream-goss-v0.4.10 \
+  --candidate target/release/goss \
+  --fixtures tests/fixtures/upstream
 
-* rspecish - **(default)** Similar to rspec output
-* documentation - Verbose test results
-* json - JSON, detailed test result
-* tap - TAP style
-* junit - JUnit style
-* nagios - Nagios/Sensu compatible output /w exit code 2 for failures.
-* prometheus - Prometheus compatible output.
-* silent - No output. Avoids exposing system information (e.g. when serving tests as a healthcheck endpoint).
+# Deterministic fuzz smoke test (included in cargo test)
+cargo test --locked --test fuzz_smoke
 
-## Community Contributions
+# Continuous libFuzzer targets (requires nightly + cargo-fuzz)
+cargo +nightly fuzz run fuzz_loader
+cargo +nightly fuzz run fuzz_template
+cargo +nightly fuzz run fuzz_matcher
+cargo +nightly fuzz run fuzz_formatter
 
-<!-- markdownlint-disable line-length -->
-* [goss-ansible](https://github.com/indusbox/goss-ansible) - Ansible module for Goss.
-* [degoss](https://github.com/naftulikay/ansible-role-degoss) - Ansible role for installing, running, and removing Goss in a single go.
-* [ansible-goss-install](https://github.com/marcinpraczko/ansible-goss-install) - Ansible role for installing Goss (option for install as user or root)
-* [kitchen-goss](https://github.com/ahelal/kitchen-goss) - A test-kitchen verifier plugin for Goss.
-* [goss-fpm-files](https://github.com/deanwilson/unixdaemon-fpm-cookery-recipes) - Might be useful for building goss system packages.
-* [packer-provisioner-goss](https://github.com/YaleUniversity/packer-provisioner-goss) - A packer plugin to run Goss as a provision step.
-* [gossboss](https://github.com/mdb/gossboss) - Collect and view aggregated Goss test results from multiple remote Goss servers.
-<!-- markdownlint-enable line-length -->
+# Criterion microbenchmarks
+cargo bench --locked --bench engine_bench
+```
 
-## Limitations
+---
 
-`goss` works well on Linux, but support on Windows & macOS is alpha. See [platform-feature-parity].
+## Documentation & Reports
 
-The following tests have limitations.
+- [CLI, Resource, Matcher & Template Compatibility Matrix](docs/COMPATIBILITY.md)
+- [Testing & Verification Report (unit, golden, integration, proptest, differential, fuzz)](docs/TESTING.md)
+- [Detailed Benchmarks (Go vs Rust GNU/musl, Peak RSS, `serve`, Criterion, binary sizes)](docs/BENCHMARKS.md)
+- [Security Model, `SafetyLimits` & Dependency Advisories](docs/SECURITY.md)
+- [Migration & Rollback Guide](docs/MIGRATION.md)
+- [Upstream Baseline, Oracle Checksums & Attribution](UPSTREAM.md)
+- [Implementation Plan](PLAN.md)
 
-Package:
+## License
 
-* rpm
-* deb
-* Alpine apk
-* pacman
+Apache License, Version 2.0 — see [LICENSE](LICENSE), [NOTICE](NOTICE), and [UPSTREAM.md](UPSTREAM.md).
 
-Service:
-
-* systemd
-* sysV init
-* OpenRC init
-* Upstart
-
-[kubernetes-simplified-health-checks]: https://medium.com/@aelsabbahy/docker-1-12-kubernetes-simplified-health-checks-and-container-ordering-with-goss-fa8debbe676c
-[platform-feature-parity]: https://goss.readthedocs.io/en/stable/platforms/
-
-<!-- --8<-- [end:about] -->
+[![Downloads](https://img.shields.io/github/downloads/pintortiedt926-cyber/goss-rust/total?label=Downloads&color=green)](https://github.com/pintortiedt926-cyber/goss-rust/releases)

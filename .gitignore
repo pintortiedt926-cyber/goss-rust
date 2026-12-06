@@ -1,28 +1,32 @@
+# Build outputs
+/target/
+/fuzz/target/
+/artifacts/
+**/*.rs.bk
+*.pdb
+*.exe
+*.tar.gz
+*.zip
+*.log
+*.tmp
+
+# Local workspace notes and tooling (not for publication)
+AGENTS.md
+*_RUST_TASK.md
+REPORT.md
+.agents/
+.agent/
+_agents/
+_agent/
+.agent-guidance/
+.env
+.env.*
+!.env.example
+
+# IDE and OS files
+.vscode/
+.idea/
 *.swp
-/main
-*.bak
-/goss
-/release
-/dist
-/integration-tests/goss/goss
-/integration-tests/**/*-generated*
-/vendor/
-/integration-tests/**/goss-linux-386
-/integration-tests/**/goss-linux-amd64
-/extras/**/*.sha256
-
-# Random stuff for my local testing/development that I don't want checked in
-tmp/
-/goss.yaml
-
-/.idea
-
-/c.out
-/c.out.tmp
-
-# Documentation
-## Virtualenv
-/.venv
-## MkDocs rendered site
-/site
-.cache/
+*.swo
+.DS_Store
+Thumbs.db

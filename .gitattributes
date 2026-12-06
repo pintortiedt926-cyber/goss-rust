@@ -1,0 +1,6 @@
+* text=auto
+extras/dgoss/dgoss text eol=lf
+extras/dcgoss/dcgoss text eol=lf
+extras/kgoss/kgoss text eol=lf
+*.sh text eol=lf
+tests/fixtures/upstream/** text eol=lf

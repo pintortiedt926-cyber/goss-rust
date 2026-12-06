@@ -1,5 +1,0 @@
----
-service:
-  EventLog:
-    enabled: true
-    running: true

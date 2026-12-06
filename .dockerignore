@@ -1,0 +1,10 @@
+target/
+fuzz/target/
+artifacts/
+.git/
+.agents/
+AGENTS.md
+*_RUST_TASK.md
+REPORT.md
+*.log
+*.tmp

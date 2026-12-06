@@ -1,0 +1,16 @@
+goss-rs
+Copyright 2026 goss-rs contributors
+
+This product is an independent native Rust port derived from Goss
+(https://github.com/goss-org/goss), licensed under the Apache License,
+Version 2.0. It is not affiliated with or endorsed by the official Goss project.
+
+Original work:
+Copyright 2015 Ahmed Elsabbahy and Goss contributors
+Licensed under the Apache License, Version 2.0
+Upstream release pinned: v0.4.10 (commit 3ff92c1224f06c3ee08a17bd58f03948d798b392)
+
+Included shell wrappers (`extras/dgoss`, `extras/dcgoss`, `extras/kgoss`) and
+upstream test fixtures (`tests/fixtures/upstream/`) originate from
+github.com/goss-org/goss under the Apache License, Version 2.0. Modifications,
+where present, are noted in file headers and `UPSTREAM.md`.
