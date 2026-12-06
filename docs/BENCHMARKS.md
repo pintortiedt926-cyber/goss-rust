@@ -28,6 +28,8 @@ Engineering target: **~10 MiB** stripped Linux release binary (without removing 
 
 Upstream compressed archive sizes for reference: `goss_0.4.10_linux_x86_64.tar.gz` = `6,340,527` bytes (6.05 MiB); `goss_0.4.10_windows_x86_64.zip` = `6,497,503` bytes (6.20 MiB).
 
+- **Multi-stage `scratch` OCI image** (built in GitHub Actions `Container Image Smoke` with CA certificates, `/etc/passwd`, `/etc/group`, `USER 65532:65532`, and static `musl` binary): **`6,095,432` bytes (`5.81 MiB`)**.
+
 ---
 
 ## 2. End-to-End CLI Latency (Linux `x86_64`, milliseconds)

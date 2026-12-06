@@ -51,14 +51,21 @@ The differential harness ([tests/differential/diff_runner.py](../tests/different
 - Dependency license/source audit (`cargo metadata --locked`) — **PASS** (`229` crates, 100% `crates.io`, `0` wildcards, all SPDX licenses satisfy `deny.toml`)
 - Binary path-leak scan — **PASS** (`0` local build paths or hostnames embedded)
 
-### GitHub Actions CI
+### GitHub Actions CI (Run `47625239008` — 16/16 PASS)
 
-Defined in [.github/workflows/ci.yml](../.github/workflows/ci.yml):
-- Format & Clippy (`ubuntu-24.04`)
-- Cross-OS test + release smoke (`ubuntu-24.04`, `macos-15`, `windows-2022`)
-- MSRV `1.88.0` check
-- Linux differential suite vs. pinned Goss `v0.4.10`
-- Static Linux `musl` cross-builds (`x86_64`, `aarch64`)
-- 5-distro container runtime smoke (`debian:bookworm-slim`, `ubuntu:24.04`, `alpine:3.21` + live `dgoss`, `rockylinux:9`, `archlinux:latest`)
-- Security audit (`rustsec/audit-check` + `cargo deny check`)
-- Multi-stage `Dockerfile` build & non-root `scratch` image smoke
+Defined in [.github/workflows/ci.yml](../.github/workflows/ci.yml), all jobs passed on commit `06b3257`:
+- **PASS** — Format & Clippy (`ubuntu-24.04`)
+- **PASS** — Test + doc-test + release smoke on `ubuntu-24.04`, `macos-15` (`aarch64`), and `windows-2022` (`msvc`)
+- **PASS** — MSRV `1.88.0` check (`cargo check --locked --workspace --all-targets --all-features`)
+- **PASS** — Linux differential suite vs. pinned Goss `v0.4.10` (`74/74`)
+- **PASS** — Static Linux `musl` builds (`x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`)
+- **PASS** — 5-distro container runtime smoke with live `package` checks: `debian:bookworm-slim` (`dpkg`), `ubuntu:24.04` (`dpkg`), `alpine:3.21` (`apk` + live `dgoss run`), `rockylinux:9` (`rpm`), `archlinux:latest` (`pacman`)
+- **PASS** — Security Audit & Licenses (`rustsec/audit-check` `0` vulnerabilities + `cargo deny check`)
+- **PASS** — Multi-stage `Dockerfile` build & non-root `scratch` image smoke (`6,095,432` bytes / `5.81 MiB`, `USER 65532:65532`)
+
+### Remaining Unverified External Scenarios
+
+- Live `dcgoss` (Docker Compose multi-container) and `kgoss` (Kubernetes cluster with `kubectl`)
+- Live non-systemd init daemons (OpenRC/SysV/Upstart running services inside full-init containers/VMs)
+- Intel `x86_64` macOS runtime hardware (cross-compiled only)
+- Continuous nightly `libFuzzer` runs (`cargo +nightly fuzz run`; deterministic mutation coverage runs via `tests/fuzz_smoke.rs`)

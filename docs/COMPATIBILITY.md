@@ -90,7 +90,7 @@ Status legend:
 | Resource | Attributes (YAML/JSON) | Result Property Names | Status | Test / Fixture | Known Difference |
 | --- | --- | --- | --- | --- | --- |
 | `file` | `title`, `meta`, `path`, `exists`, `mode`, `size`, `owner`, `uid`, `group`, `gid`, `linked-to`, `filetype`, `contains` (deprecated), `contents`, `md5`, `sha256`, `sha512`, `skip` | `exists`, `mode`, `owner`, `uid`, `group`, `gid`, `linkedto`, `filetype`, `contains`, `contents`, `size`, `md5`, `sha256`, `sha512` | verified | `tests/integration_tests.rs`, Linux & Windows differential | Windows `mode`/`owner`/`group`=`"-1"`, `uid`/`gid`=`-1` matching upstream `file_windows.go` |
-| `package` | `title`, `meta`, `name`, `installed`, `versions`, `skip` | `installed`, `version` | partial | `src/platform/package.rs`, Linux differential (`dpkg`) | `dpkg` verified live on Ubuntu 24.04; `rpm`/`apk`/`pacman` output parsers unit-tested, live container runs pending Docker daemon. Missing tool returns error instead of false `installed: false` |
+| `package` | `title`, `meta`, `name`, `installed`, `versions`, `skip` | `installed`, `version` | verified | `src/platform/package.rs`, Linux differential (`dpkg`), CI 5-distro smoke | All 4 package managers verified live: `dpkg` (Debian/Ubuntu), `apk` (Alpine 3.21), `rpm` (Rocky Linux 9), `pacman` (Arch Linux). Missing tool returns error instead of false `installed: false` |
 | `service` | `title`, `meta`, `name`, `enabled`, `running`, `runlevels`, `skip` | `enabled`, `running`, `runlevels` | partial | `tests/integration_tests.rs`, `src/platform/service.rs` | `systemd`, `systemdlegacy`, `upstart`, `alpineinit` (OpenRC), `init` (SysV) implemented; mock-tested. Non-systemd init live runs pending container/VM fixtures |
 | `port` | `title`, `meta`, `port`, `listening`, `ip`, `skip` | `listening`, `ip` | verified | `src/platform/port.rs`, Linux differential | Native `/proc/net/{tcp,tcp6,udp,udp6}` + `/proc/<pid>/fd` on Linux; unsupported error on Windows |
 | `addr` | `title`, `meta`, `address`, `local-address`, `reachable`, `timeout` (500ms), `skip` | `reachable` | verified | `tests/integration_tests.rs` (live local TCP) | — |
@@ -169,13 +169,14 @@ Status legend:
 | Linux `x86_64` (GNU) | Primary | verified | WSL2 Ubuntu 24.04 | Full test suite + 74/74 differential oracle + stripped release build |
 | Linux `x86_64` (musl, static) | Primary | verified | WSL2 Ubuntu 24.04 | `static-pie linked`, 74/74 differential oracle + process-group timeout test |
 | Linux `aarch64` (musl, static) | Supported | verified | Cross-built on Linux + `qemu-aarch64-static` | `statically linked`, live `--version` and 7-assertion validation verified under QEMU |
-| Windows `x86_64` (alpha flag) | Alpha | verified | Windows `x86_64` host (`gnu` toolchain) | Full test suite + 69/69 differential oracle on release binary |
-| macOS `x86_64` / `aarch64` (alpha flag) | Alpha | implemented | CI workflow only (no macOS host locally) | POSIX providers implemented; requires macOS runner for live verification |
-| Multi-distro matrix (Debian/Alpine/Rocky/Arch) | Supported | partial | Ubuntu 24.04 verified locally; others in CI | Docker daemon not running locally; `.github/workflows/ci.yml` includes 5-distro smoke matrix |
-| `extras/dgoss` | Shell wrapper | partial | `bash -n` + `GOSS_PATH` resolution check | Verbatim upstream `v0.4.10` (LF-normalized); live `docker run` requires active Docker daemon |
-| `extras/dcgoss` | Shell wrapper | partial | `bash -n` + dry invocation check | Verbatim upstream `v0.4.10` (LF-normalized); live Compose run requires active Docker daemon |
-| `extras/kgoss` | Shell wrapper | partial | `bash -n` + `GOSS_PATH` resolution check | Verbatim upstream `v0.4.10` (LF-normalized); live K8s run requires `kubectl` + cluster |
-| Multi-stage `Dockerfile` | Scratch/minimal | implemented | Static inspection + CI workflow | Non-root (`65532:65532`) on `scratch`; `docker build`/`run` pending active Docker daemon |
+| Windows `x86_64` (alpha flag) | Alpha | verified | Windows host (`gnu`) + CI `windows-2022` (`msvc`) | `52` Rust tests + release smoke in CI + `69/69` local differential oracle |
+| macOS `aarch64` (alpha flag) | Alpha | verified | GitHub Actions `macos-15` | `52` Rust tests + doc-test + release smoke check passed in CI |
+| macOS `x86_64` (alpha flag) | Alpha | implemented | Cross-compiled in Release workflow | Built on `macos-15`; not executed on Intel macOS hardware |
+| Multi-distro matrix (Debian/Ubuntu/Alpine/Rocky/Arch) | Supported | verified | GitHub Actions Docker smoke matrix | Live static musl execution + `package` checks passed on `debian:bookworm-slim`, `ubuntu:24.04`, `alpine:3.21`, `rockylinux:9`, `archlinux:latest` |
+| `extras/dgoss` | Shell wrapper | verified | `bash -n` + live CI `dgoss run alpine:3.21` | Verbatim upstream `v0.4.10` (LF-normalized, `0755`); verified live with `GOSS_PATH` in CI |
+| `extras/dcgoss` | Shell wrapper | partial | `bash -n` + dry invocation check | Verbatim upstream `v0.4.10` (LF-normalized, `0755`); live Compose run requires multi-container fixture |
+| `extras/kgoss` | Shell wrapper | partial | `bash -n` + `GOSS_PATH` resolution check | Verbatim upstream `v0.4.10` (LF-normalized, `0755`); live K8s run requires `kubectl` + cluster |
+| Multi-stage `Dockerfile` | Scratch/minimal | verified | GitHub Actions `Container Image Smoke` | `docker build` + `docker run --rm --version` passed (`6,095,432` bytes / `5.81 MiB`, `USER 65532:65532`) |
 
 ## 10. Intended Security and Safety Differences
 

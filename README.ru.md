@@ -41,15 +41,16 @@
 
 | Цель (Target Triple) | Архив | Связывание / Runtime | Статус проверки |
 | :--- | :---: | :--- | :--- |
-| `x86_64-unknown-linux-gnu` | `.tar.gz` | `libc.so.6`, `libm.so.6`, `libgcc_s.so.1` | **Проверено локально** (`52` Rust + `74` diff-теста, `5.15 MiB` stripped) |
-| `x86_64-unknown-linux-musl` | `.tar.gz` | Статический `musl` (`static-pie linked`) | **Проверено локально** (`74` diff-теста + тест `-pgid` таймаута, `5.28 MiB`) |
-| `aarch64-unknown-linux-musl` | `.tar.gz` | Статический `musl` (`statically linked`) | **Проверено через `qemu-aarch64-static`** (`--version` + 7 проверок, `4.38 MiB`) |
+| `x86_64-unknown-linux-gnu` | `.tar.gz` | `libc.so.6`, `libm.so.6`, `libgcc_s.so.1` | **Проверено локально и в CI** (`ubuntu-24.04`: `52` Rust + `74` diff-теста) |
+| `x86_64-unknown-linux-musl` | `.tar.gz` | Статический `musl` (`static-pie linked`) | **Проверено локально и в CI** (`74` diff-теста, `-pgid`, 5 дистрибутивов + `dgoss`, `5.81 MiB` OCI-образ) |
+| `aarch64-unknown-linux-musl` | `.tar.gz` | Статический `musl` (`statically linked`) | **Проверено через `qemu-aarch64-static` и собрано в CI** (`--version` + 7 проверок) |
 | `x86_64-pc-windows-gnu` *(alpha)* | `.zip` | Windows OS / UCRT DLL | **Проверено локально** (`52` Rust + `69` diff-тестов, `4.51 MiB` stripped) |
-| `x86_64-pc-windows-msvc` *(alpha)* | `.zip` | Windows OS / MSVC CRT | Настроено в CI и Release workflows |
-| `aarch64-apple-darwin` *(alpha)* | `.tar.gz` | Системные библиотеки macOS | Настроено в CI и Release workflows |
-| `x86_64-apple-darwin` *(alpha)* | `.tar.gz` | Системные библиотеки macOS | Настроено в Release workflow |
+| `x86_64-pc-windows-msvc` *(alpha)* | `.zip` | Windows OS / MSVC CRT | **Проверено в CI** (`windows-2022`: `52` теста + release smoke) |
+| `aarch64-apple-darwin` *(alpha)* | `.tar.gz` | Системные библиотеки macOS | **Проверено в CI** (`macos-15`: `52` теста + release smoke) |
+| `x86_64-apple-darwin` *(alpha)* | `.tar.gz` | Системные библиотеки macOS | Кросс-компилируется в Release workflow *(без запуска на Intel macOS)* |
 
-- **MSRV:** Rust `1.88.0` (Edition `2024`; требуется для исправленной версии `time >= 0.3.47`, закрывающей `RUSTSEC-2026-0009`). Закреплённый toolchain в [rust-toolchain.toml](rust-toolchain.toml): `1.99.0`.
+- **MSRV:** Rust `1.88.0` (Edition `2024`, **проверено в CI** через `cargo check --locked --workspace --all-targets --all-features`; требуется для `time >= 0.3.47`, закрывающей `RUSTSEC-2026-0009`). Закреплённый toolchain в [rust-toolchain.toml](rust-toolchain.toml): `1.99.0`.
+- **Контейнеры и дистрибутивы (проверено в CI):** `debian:bookworm-slim` (`dpkg`), `ubuntu:24.04` (`dpkg`), `alpine:3.21` (`apk` + живой `dgoss run`), `rockylinux:9` (`rpm`), `archlinux:latest` (`pacman`), а также non-root `scratch` OCI-образ (`6 095 432` Б / `5.81 MiB`, `USER 65532:65532`).
 - **Alpha-флаг на Windows / macOS:** сохранён по контракту upstream Goss `v0.4.10` — передавайте `--use-alpha=1` или `GOSS_USE_ALPHA=1`.
 
 ---

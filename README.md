@@ -41,15 +41,16 @@ Measured back-to-back on Linux `6.6` `x86_64` (Ubuntu 24.04 on WSL2, local `ext4
 
 | Target Triple | Archive | Linkage / Runtime | Verification Status |
 | :--- | :---: | :--- | :--- |
-| `x86_64-unknown-linux-gnu` | `.tar.gz` | `libc.so.6`, `libm.so.6`, `libgcc_s.so.1` | **Verified locally** (`52` Rust + `74` diff tests, `5.15 MiB` stripped) |
-| `x86_64-unknown-linux-musl` | `.tar.gz` | Static `musl` (`static-pie linked`) | **Verified locally** (`74` diff tests + `-pgid` timeout test, `5.28 MiB` stripped) |
-| `aarch64-unknown-linux-musl` | `.tar.gz` | Static `musl` (`statically linked`) | **Verified via `qemu-aarch64-static`** (`--version` + 7 assertions, `4.38 MiB` stripped) |
+| `x86_64-unknown-linux-gnu` | `.tar.gz` | `libc.so.6`, `libm.so.6`, `libgcc_s.so.1` | **Verified locally & in CI** (`ubuntu-24.04`: `52` Rust + `74` diff tests) |
+| `x86_64-unknown-linux-musl` | `.tar.gz` | Static `musl` (`static-pie linked`) | **Verified locally & in CI** (`74` diff tests, `-pgid` test, 5 distros + `dgoss`, `5.81 MiB` OCI image) |
+| `aarch64-unknown-linux-musl` | `.tar.gz` | Static `musl` (`statically linked`) | **Verified via `qemu-aarch64-static` & built in CI** (`--version` + 7 assertions) |
 | `x86_64-pc-windows-gnu` *(alpha)* | `.zip` | Windows OS / UCRT DLLs | **Verified locally** (`52` Rust + `69` diff tests, `4.51 MiB` stripped) |
-| `x86_64-pc-windows-msvc` *(alpha)* | `.zip` | Windows OS / MSVC CRT | Configured in CI & Release workflows |
-| `aarch64-apple-darwin` *(alpha)* | `.tar.gz` | Native macOS system libs | Configured in CI & Release workflows |
-| `x86_64-apple-darwin` *(alpha)* | `.tar.gz` | Native macOS system libs | Configured in Release workflow |
+| `x86_64-pc-windows-msvc` *(alpha)* | `.zip` | Windows OS / MSVC CRT | **Verified in CI** (`windows-2022`: `52` tests + release smoke check) |
+| `aarch64-apple-darwin` *(alpha)* | `.tar.gz` | Native macOS system libs | **Verified in CI** (`macos-15`: `52` tests + release smoke check) |
+| `x86_64-apple-darwin` *(alpha)* | `.tar.gz` | Native macOS system libs | Cross-compiled in Release workflow *(not run on Intel macOS hardware)* |
 
-- **MSRV:** Rust `1.88.0` (Edition `2024`; required for patched `time >= 0.3.47` resolving `RUSTSEC-2026-0009`). Pinned toolchain in [rust-toolchain.toml](rust-toolchain.toml): `1.99.0`.
+- **MSRV:** Rust `1.88.0` (Edition `2024`, **verified in CI** with `cargo check --locked --workspace --all-targets --all-features`; required for patched `time >= 0.3.47` resolving `RUSTSEC-2026-0009`). Pinned toolchain in [rust-toolchain.toml](rust-toolchain.toml): `1.99.0`.
+- **Container & distro smoke (verified in CI):** `debian:bookworm-slim` (`dpkg`), `ubuntu:24.04` (`dpkg`), `alpine:3.21` (`apk` + live `dgoss run`), `rockylinux:9` (`rpm`), `archlinux:latest` (`pacman`), and non-root `scratch` OCI image (`6,095,432` bytes / `5.81 MiB`, `USER 65532:65532`).
 - **Windows / macOS alpha gate:** preserved verbatim from upstream Goss `v0.4.10` — pass `--use-alpha=1` or set `GOSS_USE_ALPHA=1`.
 
 ---
