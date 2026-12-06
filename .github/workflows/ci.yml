@@ -92,7 +92,7 @@ jobs:
           - target: aarch64-unknown-linux-musl
             cc_env: aarch64-linux-gnu-gcc
             linker: aarch64-linux-gnu-gcc
-            pkg: gcc-aarch64-linux-gnu
+            pkg: "gcc-aarch64-linux-gnu libc6-dev-arm64-cross"
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -178,6 +178,9 @@ jobs:
   security:
     name: Security Audit & Licenses
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: rustsec/audit-check@69366f33c96575abad1ee0dba8212993eecbe998 # v2.0.0

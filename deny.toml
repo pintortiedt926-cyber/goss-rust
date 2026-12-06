@@ -3,7 +3,11 @@ all-features = true
 
 [advisories]
 version = 2
-ignore = []
+# Only informational unmaintained notices (zero vulnerabilities); also documented in docs/SECURITY.md.
+ignore = [
+    { id = "RUSTSEC-2026-0543", reason = "chrono 0.4.45 unmaintained notice (not a CVE); used for RFC3339 logging and Sprig date functions until jiff migration" },
+    { id = "RUSTSEC-2024-0449", reason = "unsafe-libyaml 0.2.11 unmaintained notice via serde_yaml_ng (not a CVE); guarded by 16 MiB file and 256 alias limits" },
+]
 
 [licenses]
 version = 2

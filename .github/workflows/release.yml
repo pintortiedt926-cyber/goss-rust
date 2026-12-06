@@ -33,7 +33,7 @@ jobs:
           - os: ubuntu-24.04
             target: aarch64-unknown-linux-musl
             bin_name: goss
-            apt_pkg: gcc-aarch64-linux-gnu
+            apt_pkg: "gcc-aarch64-linux-gnu libc6-dev-arm64-cross"
             linker: aarch64-linux-gnu-gcc
           - os: macos-15
             target: aarch64-apple-darwin
